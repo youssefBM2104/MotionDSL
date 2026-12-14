@@ -1,11 +1,11 @@
-# MotionDSL — syntaxe M1
+# MotionDSL — syntaxe du MVP
 
-Périmètre de la Milestone 1. Ce qui n'est pas décrit ici n'existe pas encore dans le langage (voir [Hors M1](#hors-m1)).
+Syntaxe complète du MVP. Les constructions marquées **(après M1)** font partie du MVP mais ne sont pas implémentées dans la Milestone 1. Ce qui est hors MVP est listé à la [fin](#hors-mvp).
 
 ## Principes
 
 - DSL externe à blocs `{ }`, insensible à l'indentation et aux retours à la ligne.
-- Mots-clés en minuscules avec `_` (`fade_in`, `stroke_width`).
+- Mots-clés en minuscules avec `_` (`fade_in`, `stroke_width`) ; types de paramètres avec une majuscule (`Color`, `Number`).
 - Unités obligatoires : durées (`500ms`, `1.5s`) et angles (`90deg`).
 - Un effet s'écrit toujours `effet cible [paramètres] [durée] [modificateurs]`.
 - Les noms se résolvent indépendamment de l'ordre de déclaration.
@@ -14,10 +14,12 @@ Périmètre de la Milestone 1. Ce qui n'est pas décrit ici n'existe pas encore 
 ## Structure d'un fichier
 
 ```
-animation "Nom"        // obligatoire, en premier
-palette { ... }        // 0..1
-style nom { ... }      // 0..*
-scene { ... }          // exactement 1
+animation "Nom"             // obligatoire, en premier
+palette { ... }             // 0..1
+style nom { ... }           // 0..*
+asset nom: svg "..."        // 0..*   (après M1)
+component nom(...) { ... }  // 0..*   (après M1)
+scene { ... }               // exactement 1
 ```
 
 ## Jetons
@@ -34,13 +36,14 @@ scene { ... }          // exactement 1
 | Vecteur | `(nombre, nombre)` | `(200, 150)` |
 | Couleur | `#RRGGBB` | `#2E7D32` |
 | Chaîne | `"…"` avec `\"` et `\\` | |
+| Booléen | `true`, `false` | |
 | Référence | identifiants séparés par `.` | `perso.tete` |
 
 ## Définitions globales
 
-```
-animation "Validation"
+### palette et style
 
+```
 palette {
   primary: #2E7D32
   ink: #1B1B1B
@@ -52,6 +55,37 @@ style trait_fin extends trait { stroke_width: 2 }
 
 - **palette** : couleurs nommées, utilisables partout où une couleur est attendue.
 - **style** : propriétés `fill`, `stroke` (couleur) et `stroke_width` (nombre ≥ 0). `extends` hérite du parent et ne redéfinit que ce qui est écrit.
+
+### asset (après M1)
+
+```
+asset logo: svg "assets/logo.svg"
+asset photo: image "assets/equipe.png"
+```
+
+Fichier externe, chemin relatif au fichier `.motion`.
+
+- `svg` : converti en formes Lottie natives. Sous-ensemble supporté : `path`, `rect`, `circle`, `ellipse`, `line`, `polygon`, `g` et les attributs `fill`, `stroke`, `stroke-width`, `transform`, `id`. Tout autre élément (texte, dégradé, filtre, masque…) est ignoré avec un avertissement.
+- `image` : PNG ou JPG, embarqué en base64 dans le JSON. Animable comme un tout, pas recolorable.
+
+### component (après M1)
+
+```
+component badge(color: Color = primary, diametre: Number = 40) {
+  ellipse fond  { size: (diametre, diametre), fill: color }
+  path    coche { d: "M -8 0 L -2 6 L 9 -6", stroke: #FFFFFF, stroke_width: 3 }
+
+  timeline {
+    scale_in fond
+    draw coche 400ms
+  }
+}
+```
+
+- **Paramètres** : `nom: Type [= défaut]`. Types : `Number`, `Color`, `Duration`, `Vec2`, `String`, `Style`. Sans défaut, le paramètre est obligatoire.
+- **Corps** : les mêmes éléments qu'une scène. Un paramètre s'utilise comme valeur par son nom (`fill: color`), y compris comme coordonnée d'un vecteur (`(diametre, diametre)`, paramètre `Number` uniquement).
+- **Timeline locale** (optionnelle) : ne cible que les éléments du composant. Son t = 0 est le démarrage de l'instance (voir `play`).
+- Le composant est encapsulé : la scène peut animer une instance comme un tout, mais pas les éléments qu'elle contient.
 
 ## Scène
 
@@ -77,7 +111,7 @@ Les propriétés se séparent par un retour à la ligne ou une virgule. L'ordre 
 
 ## Éléments
 
-Forme générale : `<sorte> <id> { <propriété>: <valeur>, … }`. L'`id` est obligatoire et unique dans la scène.
+Forme générale : `<sorte> <id> { <propriété>: <valeur>, … }`. L'`id` est obligatoire et unique dans son conteneur (scène, groupe ou corps de composant).
 
 ### Propriétés communes
 
@@ -116,9 +150,26 @@ group perso {
 
 Contient des éléments (y compris des groupes), positionnés dans son repère. Ses propriétés s'appliquent à ses enfants. Un enfant se désigne par référence qualifiée : `perso.tete`.
 
+### use : placer un asset (après M1)
+
+```
+use logo as marque { position: (200, 60), size: 160x50 }
+```
+
+Propriétés communes + `size` (défaut : taille naturelle de l'image ou `viewBox` du SVG). Pour un SVG, les parties qui ont un `id` se ciblent par `marque.<id>`. `fill` / `stroke` sont interdits sur une image.
+
+### use : instancier un composant (après M1)
+
+```
+use badge as ok1 { position: (100, 220) }
+use badge(color: #C62828, diametre: 64) as ko { position: (200, 220) }
+```
+
+Même mot-clé que pour un asset : le nom est cherché parmi les assets puis les composants. Arguments passés par nom ; parenthèses omises s'il n'y en a pas. Propriétés communes autorisées.
+
 ## Timeline
 
-Au plus une `timeline` par scène, en dernier. Son contenu est une **séquence implicite**.
+Au plus une `timeline` par scène ou par composant, en dernier. Son contenu est une **séquence implicite**.
 
 ```
 timeline {
@@ -146,7 +197,7 @@ timeline {
 | `shake` | `amplitude: Nombre = 8`, `count: entier = 3` | 400ms | linear | x : ± `amplitude`, `count` allers-retours |
 
 - **Valeur courante** : valeur de la propriété au début de l'effet, compte tenu des effets précédents.
-- **État initial** : si le premier effet d'un élément est `fade_in`, `scale_in` ou `draw`, l'élément est caché (opacité 0, échelle `from`, tracé 0 %) jusqu'à cet effet. Sinon il est visible dès t = 0.
+- **État initial** : si le premier comportement d'un élément est `fade_in`, `scale_in`, `draw` ou l'entrée d'une `transition`, l'élément est caché (opacité 0, échelle `from`, tracé 0 %) jusqu'à ce comportement. Sinon il est visible dès t = 0.
 
 ### Modificateurs
 
@@ -154,16 +205,38 @@ Après la durée, dans n'importe quel ordre, chacun au plus une fois.
 
 | Modificateur | Effet |
 |---|---|
-| `linear` `ease_in` `ease_out` `ease_in_out` `overshoot` | remplace l'easing (effets uniquement) |
+| `linear` `ease_in` `ease_out` `ease_in_out` `overshoot` | remplace l'easing (effets et transitions uniquement) |
 | `delay <durée>` | attente avant le démarrage |
 | `repeat <n>` | joue n fois (n ≥ 1) |
 | `alternate` | avec `repeat`, une lecture sur deux à l'envers |
+
+### transition (après M1)
+
+```
+transition carte_ko -> carte_ok 500ms {
+  exit: fade_out
+  enter: scale_in
+}
+```
+
+Joue `exit` sur l'élément de gauche et `enter` sur celui de droite, en parallèle, pendant la durée de la transition (défaut 400ms). Sans bloc `{ }` : `exit: fade_out`, `enter: fade_in`. Seuls les effets sans paramètre obligatoire sont acceptés. L'élément de droite est caché jusqu'à la transition.
+
+### play (après M1)
+
+```
+play ok1
+play ko delay 200ms
+```
+
+Démarre la timeline locale de l'instance de composant. Sa durée est celle de cette timeline. Une instance absente de tout `play` démarre à t = 0.
+
+> `play` nécessite d'ajouter au modèle de domaine une classe `Play` (sous-classe de `TimeNode`, qui référence une `ComponentInstance`).
 
 ### Composition
 
 - `sequence [mods] { … }` : chaque enfant démarre à la fin du précédent ; durée = somme.
 - `parallel [stagger <durée>] [mods] { … }` : l'enfant n démarre à n × stagger ; durée = fin la plus tardive.
-- `delay`, `repeat`, `alternate` s'appliquent aussi aux blocs, pas l'easing.
+- `delay`, `repeat`, `alternate` s'appliquent aussi aux blocs et à `play`, pas l'easing.
 - Durée d'un nœud = `delay + durée × repeat`.
 - Limite : le temps est un arbre ; impossible de synchroniser deux branches autrement que par `delay`.
 
@@ -182,27 +255,40 @@ Après la durée, dans n'importe quel ordre, chacun au plus une fois.
 `[ ]` optionnel, `{ }` répétition, terminaux entre guillemets, jetons en MAJUSCULES.
 
 ```ebnf
-Program    = "animation" STRING { Palette | Style } Scene { Palette | Style } ;
+Program    = "animation" STRING { TopLevel } ;
+TopLevel   = Palette | Style | Asset | Component | Scene ;
 Palette    = "palette" "{" { IDENT ":" COLOR [ "," ] } "}" ;
 Style      = "style" IDENT [ "extends" IDENT ] "{" { Prop [ "," ] } "}" ;
+Asset      = "asset" IDENT ":" ( "svg" | "image" ) STRING ;
+Component  = "component" IDENT [ "(" [ Param { "," Param } ] ")" ]
+             "{" { Element } [ Timeline ] "}" ;
+Param      = IDENT ":" TYPE [ "=" Value ] ;
 Scene      = "scene" "{" { Prop [ "," ] | Element } [ Timeline ] "}" ;
 
-Element    = Shape | Group ;
+Element    = Shape | Group | Use ;
 Shape      = ( "rect" | "ellipse" | "line" | "path" ) IDENT "{" { Prop [ "," ] } "}" ;
 Group      = "group" IDENT "{" { Prop [ "," ] | Element } "}" ;
+Use        = "use" IDENT [ "(" [ Arg { "," Arg } ] ")" ] "as" IDENT
+             [ "{" { Prop [ "," ] } "}" ] ;
+Arg        = IDENT ":" Value ;
 Prop       = IDENT ":" Value ;
 
 Timeline   = "timeline" "{" { TimeItem } "}" ;
-TimeItem   = Sequence | Parallel | Effect ;
+TimeItem   = Sequence | Parallel | Effect | Transition | Play ;
 Sequence   = "sequence" { BlockMod } "{" { TimeItem } "}" ;
 Parallel   = "parallel" [ "stagger" DURATION ] { BlockMod } "{" { TimeItem } "}" ;
 Effect     = EFFECT Ref { IDENT ":" Value } [ DURATION ] { EASING | BlockMod } ;
+Transition = "transition" Ref "->" Ref [ DURATION ] { EASING | BlockMod }
+             [ "{" [ "exit" ":" EFFECT [ "," ] ] [ "enter" ":" EFFECT ] "}" ] ;
+Play       = "play" Ref { BlockMod } ;
 BlockMod   = "delay" DURATION | "repeat" INT | "alternate" ;
 
 Value      = NUMBER | PERCENT | DURATION | ANGLE | COLOR | STRING | BOOL | Vec2 | Ref ;
-Vec2       = "(" NUMBER "," NUMBER ")" | DIM ;
+Vec2       = "(" VecComp "," VecComp ")" | DIM ;
+VecComp    = NUMBER | IDENT ;          (* IDENT : paramètre Number, dans un composant *)
 Ref        = IDENT { "." IDENT } ;
 
+TYPE       = "Number" | "Color" | "Duration" | "Vec2" | "String" | "Style" ;
 EFFECT     = "fade_in" | "fade_out" | "draw" | "scale_in" | "pulse"
            | "move_to" | "rotate" | "bounce" | "shake" ;
 EASING     = "linear" | "ease_in" | "ease_out" | "ease_in_out" | "overshoot" ;
@@ -217,20 +303,29 @@ La grammaire accepte plus que le langage valide ; le validateur vérifie le rest
 | Règle | |
 |---|---|
 | Au plus une `palette` ; exactement une `scene` | E |
-| Nom en double (couleur, style, id dans un même conteneur) | E |
-| Référence introuvable (couleur, style, cible d'effet) | E |
+| Nom en double (couleur, style, asset, composant, paramètre, id dans un même conteneur) ; même nom pour un asset et un composant | E |
+| Référence introuvable (couleur, style, asset, composant, paramètre, cible) | E |
 | Cycle d'héritage de styles | E |
 | Propriété inconnue pour la sorte d'élément, propriété obligatoire absente, type incorrect | E |
 | `size` ≤ 0, `fps` hors 1..120, `opacity` hors [0, 1], `stroke_width` < 0 | E |
 | `d` de path invalide (commande hors `M L C Z`) | E |
 | `line` sans `stroke` | W |
+| *(après M1)* Fichier d'asset introuvable ou extension qui ne correspond pas au type | E |
+| *(après M1)* Élément SVG hors sous-ensemble supporté (ignoré) | W |
+| *(après M1)* `fill` / `stroke` sur un `use` d'image | E |
+| *(après M1)* Argument inconnu, en double, de type incompatible ; paramètre obligatoire absent | E |
+| *(après M1)* Paramètre utilisé avec un mauvais type dans le corps (`opacity: taille` avec `taille: Vec2`) | E |
+| *(après M1)* Composant qui s'instancie lui-même, directement ou non | E |
+| *(après M1)* Timeline de composant qui cible un élément hors du composant ; scène qui cible un élément interne d'une instance | E |
+| *(après M1)* `play` sur autre chose qu'une instance de composant ; instance jouée deux fois | E |
+| *(après M1)* Transition : source = cible, effet avec paramètre obligatoire | E |
 | Paramètre d'effet inconnu, manquant ou mal typé | E |
-| `draw` sur un élément sans `stroke` ou sur un `group` | E |
-| Modificateur répété ; easing sur `sequence` / `parallel` | E |
+| `draw` sur un élément sans `stroke`, sur un `group`, une image ou une instance | E |
+| Modificateur répété ; easing sur `sequence` / `parallel` / `play` | E |
 | `repeat` < 1 ; `alternate` sans `repeat` | E ; W |
-| Deux effets animant la même propriété du même élément sur des intervalles qui se chevauchent | E |
+| Deux comportements animant la même propriété du même élément sur des intervalles qui se chevauchent | E |
 | Timeline plus longue que `duration` (fin coupée) | W |
-| Style ou couleur déclaré mais jamais utilisé | W |
+| Style, couleur, asset ou composant déclaré mais jamais utilisé | W |
 
 ## Exemples
 
@@ -238,7 +333,6 @@ La grammaire accepte plus que le langage valide ; le validateur vérifie le rest
 - [`examples/logo-formes.motion`](../examples/logo-formes.motion) — logo construit en groupe de formes
 - [`examples/stagger.motion`](../examples/stagger.motion) — apparition en cascade, repeat / alternate, bounce, shake
 
-## Hors M1
+## Hors MVP
 
-- **Plus tard dans le MVP** : `asset`, `component`, `use`, `play`, `transition`.
-- **Hors MVP** : `keyframes`, `override`.
+Classes en rouge sur le diagramme, absentes de la syntaxe : `keyframes` (KeyframeAnimation, Keyframe, AnimProperty) et `override` (SvgOverride).
