@@ -1,0 +1,39 @@
+// Logo construit en groupe de formes : il apparaît, sa barre pivote pendant
+// que le soulignement se dessine, puis le logo remonte.
+// Temps : scale_in logo 0 → 400 ms, rotate logo.barre et draw soulignement
+// 400 → 1 000 ms, move_to logo 1 000 → 1 500 ms.
+animation "Logo"
+
+palette {
+  primary: #1565C0
+  ink: #1B1B1B
+}
+
+scene {
+  size: 400x300
+  duration: 2s
+  background: #FAFAFA
+
+  group logo {
+    position: (200, 150)
+
+    ellipse disque { size: 120x120, fill: primary }
+    rect barre { size: 60x14, corner_radius: 7, fill: #FFFFFF }
+  }
+
+  line soulignement {
+    from: (140, 230)
+    to: (260, 230)
+    stroke: ink
+    stroke_width: 4
+  }
+
+  timeline {
+    scale_in logo
+    parallel {
+      rotate logo.barre to: 90deg 600ms
+      draw soulignement
+    }
+    move_to logo to: (200, 120)
+  }
+}
