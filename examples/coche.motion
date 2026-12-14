@@ -1,0 +1,34 @@
+// Coche animée : le cercle se dessine, puis la coche, puis la coche pulse.
+// Temps : draw cercle 0 → 500 ms, draw coche 500 → 900 ms, pulse coche 900 → 1 200 ms.
+animation "Coche"
+
+palette {
+  primary: #2E7D32
+}
+
+style trait { stroke: primary, stroke_width: 8 }
+
+scene {
+  size: 400x300
+  duration: 1.5s
+  background: #FFFFFF
+
+  ellipse cercle {
+    size: 160x160
+    position: (200, 150)
+    style: trait
+  }
+
+  path coche {
+    d: "M -40 0 L -10 30 L 45 -30"
+    position: (200, 150)
+    style: trait
+    stroke_width: 10
+  }
+
+  timeline {
+    draw cercle 500ms
+    draw coche 400ms ease_out
+    pulse coche amount: 1.2
+  }
+}

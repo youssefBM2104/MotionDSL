@@ -1,0 +1,40 @@
+// Trois pastilles apparaissent en cascade, s'animent chacune différemment,
+// puis disparaissent l'une après l'autre.
+// Temps : scale_in a 0 → 400, b 150 → 550, c 300 → 700 ms ;
+// bounce a 700 → 1 300, shake b 700 → 1 100, pulse c ×3 700 → 1 600 ms ;
+// fade_out a 1 800 → 2 100, b 2 100 → 2 400, c 2 400 → 2 700 ms.
+animation "Cascade"
+
+palette {
+  primary: #2E7D32
+  accent: #FFB300
+  danger: #C62828
+}
+
+scene {
+  size: 400x200
+  duration: 3s
+  background: #FFFFFF
+
+  ellipse a { size: 60x60, position: (100, 100), fill: primary }
+  ellipse b { size: 60x60, position: (200, 100), fill: accent }
+  ellipse c { size: 60x60, position: (300, 100), fill: danger }
+
+  timeline {
+    parallel stagger 150ms {
+      scale_in a
+      scale_in b
+      scale_in c
+    }
+    parallel {
+      bounce a
+      shake b
+      pulse c repeat 3 alternate
+    }
+    sequence delay 200ms {
+      fade_out a
+      fade_out b
+      fade_out c
+    }
+  }
+}
