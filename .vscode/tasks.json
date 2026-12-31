@@ -1,0 +1,11 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build motion",
+            "type": "npm",
+            "script": "build",
+            "group": { "kind": "build", "isDefault": true }
+        }
+    ]
+}
