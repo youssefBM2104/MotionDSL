@@ -1,0 +1,14 @@
+{
+    "projectName": "MotionDsl",
+    "languages": [
+        {
+            "id": "motion",
+            "grammar": "src/language/motion.langium",
+            "fileExtensions": [".motion"],
+            "textMate": {
+                "out": "syntaxes/motion.tmLanguage.json"
+            }
+        }
+    ],
+    "out": "src/language/generated"
+}
