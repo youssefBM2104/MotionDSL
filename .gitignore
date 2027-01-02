@@ -9,3 +9,6 @@ src/language/generated/
 !.vscode/extensions.json
 !.vscode/launch.json
 !.vscode/tasks.json
+
+# Notes locales
+CLAUDE.md
